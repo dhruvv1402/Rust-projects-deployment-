@@ -1,0 +1,27 @@
+[package]
+name = "rust-demos-wasm"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "WebAssembly bridge exposing the three Rust projects to the portfolio site."
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# The three projects, built without their native-only features so they compile
+# for wasm32-unknown-unknown. The site therefore runs the same code the CLIs do.
+blockchain-rust = { path = "../../blockchain-rust", default-features = false }
+redis-client-rust = { path = "../../redis-client-rust", default-features = false }
+rusty-cli = { path = "../../rusty-cli", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

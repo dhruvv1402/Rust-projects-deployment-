@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dhruv — Systems Programming in Rust</title>
+<meta name="description" content="Three systems projects in Rust: a proof-of-work blockchain, a Redis client written from the wire protocol up, and a parallel computation CLI. Each one runs live in your browser via WebAssembly.">
+<meta name="color-scheme" content="dark light">
+
+<meta property="og:title" content="Dhruv — Systems Programming in Rust">
+<meta property="og:description" content="A proof-of-work blockchain, a Redis client built from the RESP protocol up, and a parallel computation CLI. Running live in your browser via WebAssembly.">
+<meta property="og:type" content="website">
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦀</text></svg>">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<!-- ── shared shapes: the Rust gear, used at 22px and at 44vmax ── -->
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <defs>
+    <path id="gear-ring" fill-rule="evenodd" d="M97.92 47.26L97.92 52.74L90.35 53.52L89.7 57.99L96.75 60.87L95.21 66.13L87.72 64.75L85.85 68.85L91.8 73.6L88.83 78.21L82.04 74.78L79.08 78.18L83.45 84.42L79.31 88.01L73.76 82.8L69.97 85.24L72.4 92.45L67.41 94.73L63.56 88.16L59.23 89.43L59.53 97.04L54.11 97.82L52.25 90.44L47.75 90.44L45.89 97.82L40.47 97.04L40.77 89.43L36.44 88.16L32.59 94.73L27.6 92.45L30.03 85.24L26.24 82.8L20.69 88.01L16.55 84.42L20.92 78.18L17.96 74.78L11.17 78.21L8.2 73.6L14.15 68.85L12.28 64.75L4.79 66.13L3.25 60.87L10.3 57.99L9.65 53.52L2.08 52.74L2.08 47.26L9.65 46.48L10.3 42.01L3.25 39.13L4.79 33.87L12.28 35.25L14.15 31.15L8.2 26.4L11.17 21.79L17.96 25.22L20.92 21.82L16.55 15.58L20.69 11.99L26.24 17.2L30.03 14.76L27.6 7.55L32.59 5.27L36.44 11.84L40.77 10.57L40.47 2.96L45.89 2.18L47.75 9.56L52.25 9.56L54.11 2.18L59.53 2.96L59.23 10.57L63.56 11.84L67.41 5.27L72.4 7.55L69.97 14.76L73.76 17.2L79.31 11.99L83.45 15.58L79.08 21.82L82.04 25.22L88.83 21.79L91.8 26.4L85.85 31.15L87.72 35.25L95.21 33.87L96.75 39.13L89.7 42.01L90.35 46.48ZM50 13.5A36.5 36.5 0 1 0 50 86.5A36.5 36.5 0 1 0 50 13.5Z"/>
+
+    <symbol id="i-gear-ring" viewBox="0 0 100 100">
+      <use href="#gear-ring" fill="currentColor"/>
+    </symbol>
+
+    <symbol id="i-gear" viewBox="0 0 100 100">
+      <use href="#gear-ring" fill="currentColor"/>
+      <circle cx="50" cy="50" r="28" fill="none" stroke="currentColor" stroke-width="4"/>
+      <text x="50" y="51" text-anchor="middle" dominant-baseline="central"
+            font-family="ui-monospace, monospace" font-weight="700" font-size="30"
+            fill="currentColor">R</text>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- ─────────── decorative backdrop, inert and behind all ────────── -->
+<div class="backdrop" aria-hidden="true">
+  <div class="backdrop-grid"></div>
+  <div class="gear gear-a"><svg><use href="#i-gear-ring"/></svg></div>
+  <div class="gear gear-b"><svg><use href="#i-gear-ring"/></svg></div>
+  <div class="gear gear-c"><svg><use href="#i-gear-ring"/></svg></div>
+  <canvas id="hexfield"></canvas>
+</div>
+
+<div class="scroll-progress" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#top">
+      <span class="brand-gear" aria-hidden="true"><svg><use href="#i-gear"/></svg></span>
+      <span class="brand-text">dhruvv1402</span>
+    </a>
+    <nav class="topnav" aria-label="Sections">
+      <a href="#blockchain">Blockchain</a>
+      <a href="#redis">Redis client</a>
+      <a href="#cli">Parallel CLI</a>
+      <a href="#runtime">The bridge</a>
+    </nav>
+    <div class="topbar-tools">
+      <button id="theme-toggle" class="icon-button" type="button" aria-label="Switch to light theme">
+        <span aria-hidden="true" data-theme-icon>☾</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+  <!-- ─────────────────────────── hero ─────────────────────────── -->
+  <section class="hero" id="top">
+    <div class="wrap">
+      <p class="hero-badge">
+        <span class="dot" aria-hidden="true"></span>
+        compiled to wasm32 · no bindgen
+      </p>
+
+      <h1>Three Rust projects,<br><span class="grad">running in this page.</span></h1>
+
+      <p class="lede">
+        A proof-of-work blockchain, a Redis client written from the wire protocol up,
+        and a parallel computation CLI. Every demo below executes
+        <strong>the actual crate source</strong> compiled to WebAssembly — not a
+        JavaScript imitation of it.
+      </p>
+
+      <!-- The build that produced the module this page runs. -->
+      <div class="term" id="boot-term">
+        <div class="term-bar">
+          <span class="term-dot" aria-hidden="true"></span>
+          <span class="term-dot" aria-hidden="true"></span>
+          <span class="term-dot" aria-hidden="true"></span>
+          <span class="term-title">dhruv@portfolio:~/website</span>
+          <span class="term-target">wasm32-unknown-unknown</span>
+        </div>
+        <pre class="term-body" id="boot-log" aria-hidden="true"></pre>
+        <div id="wasm-status" class="wasm-status" role="status">
+          <span class="spinner" aria-hidden="true"></span>
+          <span data-status-text>Loading the Rust runtime…</span>
+        </div>
+      </div>
+
+      <div class="stat-row" data-stagger>
+        <div class="stat reveal">
+          <span class="stat-value" data-count-to="132">132</span>
+          <span class="stat-label">tests passing</span>
+        </div>
+        <div class="stat reveal">
+          <span class="stat-value" data-count-to="3">3</span>
+          <span class="stat-label">crates, zero warnings</span>
+        </div>
+        <div class="stat reveal">
+          <span class="stat-value">0</span>
+          <span class="stat-label">unsafe, compiler-enforced</span>
+        </div>
+        <div class="stat reveal">
+          <span class="stat-value">258<span class="unit">KB</span></span>
+          <span class="stat-label">wasm, no dependencies</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ────────────────────── crate marquee ─────────────────────── -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span class="marquee-item"><b>sha2</b></span>
+      <span class="marquee-item">proof of work</span>
+      <span class="marquee-item"><b>tokio</b></span>
+      <span class="marquee-item">RESP2 / RESP3</span>
+      <span class="marquee-item"><b>rayon</b></span>
+      <span class="marquee-item">checked arithmetic</span>
+      <span class="marquee-item"><b>serde</b></span>
+      <span class="marquee-item">incremental decoding</span>
+      <span class="marquee-item"><b>clap</b></span>
+      <span class="marquee-item">connection pooling</span>
+      <span class="marquee-item"><b>no_std</b>-friendly cores</span>
+      <span class="marquee-item">132 tests</span>
+    </div>
+  </div>
+
+  <!-- ───────────────────────── blockchain ─────────────────────── -->
+  <section class="project" id="blockchain" data-accent="chain">
+    <span class="project-index" aria-hidden="true">01 / consensus</span>
+    <div class="wrap">
+      <header class="project-head reveal">
+        <div>
+          <p class="eyebrow">Project 01 · consensus &amp; cryptography</p>
+          <h2>Blockchain-RUST</h2>
+          <p class="project-lede">
+            SHA-256 block sealing over a canonical length-prefixed encoding, a real
+            nonce search against a difficulty target, and validation that re-derives
+            every hash rather than trusting what is stored.
+          </p>
+        </div>
+        <a class="repo-link" href="https://github.com/dhruvv1402/Blockchain-RUST" target="_blank" rel="noopener">
+          View repository ↗
+        </a>
+      </header>
+
+      <ul class="tag-row reveal">
+        <li>sha2</li><li>serde</li><li>proof of work</li><li>tamper detection</li><li>no_std-friendly core</li>
+      </ul>
+
+      <div class="demo reveal">
+        <div class="demo-head">
+          <div>
+            <h3>Mine a block</h3>
+            <p>The nonce search below is the crate’s own <code>mine_bounded</code>, run in
+               short bursts so the page stays responsive while it works.</p>
+          </div>
+          <span class="demo-chip">live wasm</span>
+        </div>
+
+        <div class="demo-body chain-demo">
+          <div class="controls">
+            <div class="control">
+              <label for="chain-difficulty">
+                Difficulty
+                <span class="hint">leading zeros · work grows 16× per level</span>
+              </label>
+              <div class="slider-row">
+                <input type="range" id="chain-difficulty" min="1" max="5" value="3" step="1">
+                <output id="chain-difficulty-out">3</output>
+              </div>
+            </div>
+
+            <div class="control tx-form">
+              <label>Queue a transaction</label>
+              <div class="tx-inputs">
+                <input type="text" id="tx-from" value="Alice" aria-label="Sender" spellcheck="false">
+                <span class="arrow" aria-hidden="true">→</span>
+                <input type="text" id="tx-to" value="Bob" aria-label="Recipient" spellcheck="false">
+                <input type="number" id="tx-amount" value="50" step="0.01" aria-label="Amount">
+              </div>
+              <p class="field-error" id="tx-error" role="alert" hidden></p>
+            </div>
+
+            <div class="button-row">
+              <button id="btn-add-tx" class="btn" type="button">Queue transaction</button>
+              <button id="btn-mine" class="btn btn-primary" type="button">Mine block</button>
+              <button id="btn-tamper" class="btn btn-danger" type="button">Tamper with block 1</button>
+              <button id="btn-reset" class="btn btn-ghost" type="button">Reset chain</button>
+            </div>
+          </div>
+
+          <div class="mining-panel" id="mining-panel" hidden>
+            <div class="mining-row">
+              <span class="mining-label">Searching for a nonce</span>
+              <span class="mining-stats">
+                <span><b id="mine-attempts">0</b> hashes</span>
+                <span><b id="mine-rate">0</b> H/s</span>
+              </span>
+            </div>
+            <p class="mining-target">
+              target — the hash must begin with
+              <span class="target-mask" id="mine-target">000</span>
+            </p>
+            <div class="hash-live" id="mine-hash">0000000000000000000000000000000000000000000000000000000000000000</div>
+            <div class="mining-bar"><div class="mining-bar-fill" id="mine-bar"></div></div>
+          </div>
+
+          <div class="chain-status" id="chain-status" role="status"></div>
+
+          <div class="chain-view" id="chain-view"></div>
+
+          <div class="balances" id="chain-balances"></div>
+        </div>
+      </div>
+
+      <details class="code-drop reveal">
+        <summary>What exactly gets hashed</summary>
+        <div class="code-drop-body">
+          <p>
+            A block’s hash has to be reproducible byte for byte, on any machine, in any
+            order — otherwise two honest nodes derive different hashes from the same
+            block and the chain forks for no reason. So the fields are fed to SHA-256
+            through a <strong>canonical length-prefixed encoding</strong> rather than any
+            formatting the language happens to offer.
+          </p>
+<pre class="code">hasher.<span class="fn">update</span>(index.<span class="fn">to_be_bytes</span>());
+hasher.<span class="fn">update</span>(timestamp.<span class="fn">to_be_bytes</span>());
+hasher.<span class="fn">update</span>((transactions.len() <span class="kw">as</span> <span class="ty">u64</span>).<span class="fn">to_be_bytes</span>());
+<span class="kw">for</span> tx <span class="kw">in</span> transactions {
+    tx.<span class="fn">hash_into</span>(&amp;<span class="kw">mut</span> hasher);   <span class="cmt">// length-prefixed too</span>
+}
+hasher.<span class="fn">update</span>((previous_hash.len() <span class="kw">as</span> <span class="ty">u64</span>).<span class="fn">to_be_bytes</span>());
+hasher.<span class="fn">update</span>(previous_hash.<span class="fn">as_bytes</span>());
+hasher.<span class="fn">update</span>(nonce.<span class="fn">to_be_bytes</span>());
+
+<span class="cmt">// rendered as hex, so a difficulty target is</span>
+<span class="cmt">// a plain string prefix comparison</span>
+hex::<span class="fn">encode</span>(hasher.<span class="fn">finalize</span>())
+<span class="cmt">// "0000b1d8ddf4f6cf3e27cb81…"</span></pre>
+          <p>
+            Length-prefixing is what makes it unambiguous: without it,
+            <code>("ab", "c")</code> and <code>("a", "bc")</code> hash identically, and a
+            transaction could be rewritten without disturbing the digest. Validation
+            re-derives every hash from scratch rather than trusting the one stored in the
+            block — which is why the <strong>tamper</strong> button above gets caught.
+          </p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ─────────────────────────── redis ────────────────────────── -->
+  <section class="project" id="redis" data-accent="resp">
+    <span class="project-index" aria-hidden="true">02 / protocol</span>
+    <div class="wrap">
+      <header class="project-head reveal">
+        <div>
+          <p class="eyebrow">Project 02 · network protocols</p>
+          <h2>Redis-Client-RUST</h2>
+          <p class="project-lede">
+            A complete RESP2/RESP3 codec, correct stream framing over TCP, 40+ typed
+            commands, pipelining and a bounded connection pool. No Redis crate is
+            wrapped — the protocol is parsed here.
+          </p>
+        </div>
+        <a class="repo-link" href="https://github.com/dhruvv1402/Redis-Client-RUST" target="_blank" rel="noopener">
+          View repository ↗
+        </a>
+      </header>
+
+      <ul class="tag-row reveal">
+        <li>tokio</li><li>RESP2 / RESP3</li><li>incremental decoder</li><li>pipelining</li><li>connection pool</li>
+      </ul>
+
+      <div class="demo reveal">
+        <div class="demo-head">
+          <div>
+            <h3>Protocol explorer</h3>
+            <p>Both panes call the crate’s real <code>Command::encode</code> and
+               <code>resp::decode</code>. The decoder is the same one the TCP client uses.</p>
+          </div>
+          <span class="demo-chip">live wasm</span>
+        </div>
+
+        <div class="demo-body resp-demo">
+          <div class="resp-pane">
+            <h4>Encode a command</h4>
+            <p class="pane-note">What the client puts on the wire.</p>
+            <input type="text" id="resp-cmd" value="SET greeting hello world"
+                   aria-label="Redis command" spellcheck="false" autocomplete="off">
+            <div class="preset-row" id="cmd-presets">
+              <button type="button" data-cmd="PING">PING</button>
+              <button type="button" data-cmd="GET session:42">GET</button>
+              <button type="button" data-cmd="SET greeting hello world">SET</button>
+              <button type="button" data-cmd="EXPIRE key 60">EXPIRE</button>
+              <button type="button" data-cmd="MGET a b c">MGET</button>
+            </div>
+            <div class="wire" id="resp-wire"></div>
+            <div class="wire-lines" id="resp-wire-lines"></div>
+          </div>
+
+          <div class="resp-pane">
+            <h4>Decode a frame</h4>
+            <p class="pane-note">What comes back. Escapes: <code>\r</code> <code>\n</code> <code>\xNN</code></p>
+            <textarea id="resp-frame" rows="3" spellcheck="false"
+                      aria-label="RESP frame">*2\r\n$3\r\nfoo\r\n:42\r\n</textarea>
+            <div class="preset-row" id="frame-presets">
+              <button type="button" data-frame="+OK\r\n">simple</button>
+              <button type="button" data-frame="-ERR unknown command\r\n">error</button>
+              <button type="button" data-frame=":1000\r\n">integer</button>
+              <button type="button" data-frame="$6\r\nfoobar\r\n">bulk</button>
+              <button type="button" data-frame="$-1\r\n">null</button>
+              <button type="button" data-frame="*3\r\n:1\r\n*2\r\n+a\r\n$1\r\nb\r\n$-1\r\n">nested</button>
+              <button type="button" data-frame="%2\r\n+id\r\n:7\r\n+name\r\n$5\r\ndhruv\r\n">RESP3 map</button>
+              <button type="button" data-frame="#t\r\n">boolean</button>
+              <button type="button" data-frame="$10\r\nabc">partial</button>
+              <button type="button" data-frame="@bogus\r\n">invalid</button>
+            </div>
+            <div class="decode-status" id="resp-status"></div>
+            <div class="tree" id="resp-tree"></div>
+          </div>
+        </div>
+      </div>
+
+      <details class="code-drop reveal">
+        <summary>Why the decoder returns <code>Option</code></summary>
+        <div class="code-drop-body">
+          <p>
+            TCP has no message boundaries: one <code>read</code> may hand you half a
+            reply, or three replies at once. So decoding is incremental —
+            <code>Ok(None)</code> means “a valid prefix, send more bytes”, and success
+            reports exactly how many bytes were consumed so the connection can drain
+            one frame and keep the rest.
+          </p>
+<pre class="code"><span class="kw">pub fn</span> <span class="fn">decode</span>(input: &amp;[<span class="ty">u8</span>])
+    -&gt; <span class="ty">Result</span>&lt;<span class="ty">Option</span>&lt;(<span class="ty">Value</span>, <span class="ty">usize</span>)&gt;, <span class="ty">ProtocolError</span>&gt;
+
+<span class="cmt">// Ok(Some((value, n)))  one frame, n bytes consumed</span>
+<span class="cmt">// Ok(None)              incomplete, read more</span>
+<span class="cmt">// Err(..)               malformed or hostile</span></pre>
+          <p>
+            The test suite feeds <em>every</em> prefix of a multi-frame buffer through
+            the decoder, so a split at any byte offset is proven to be handled. Try the
+            <strong>partial</strong> preset above to see it.
+          </p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ──────────────────────────── cli ─────────────────────────── -->
+  <section class="project" id="cli" data-accent="cli">
+    <span class="project-index" aria-hidden="true">03 / parallelism</span>
+    <div class="wrap">
+      <header class="project-head reveal">
+        <div>
+          <p class="eyebrow">Project 03 · parallelism &amp; correctness</p>
+          <h2>RUSTY-CLI</h2>
+          <p class="project-lede">
+            Parallel computation kernels with checked arithmetic, a Rayon work pool and
+            a configuration layer where flags, files and defaults compose in a defined
+            order.
+          </p>
+        </div>
+        <a class="repo-link" href="https://github.com/dhruvv1402/RUSTY-CLI" target="_blank" rel="noopener">
+          View repository ↗
+        </a>
+      </header>
+
+      <ul class="tag-row reveal">
+        <li>rayon</li><li>clap</li><li>checked arithmetic</li><li>tokio</li><li>indicatif</li>
+      </ul>
+
+      <div class="demo reveal">
+        <div class="demo-head">
+          <div>
+            <h3>Where 32 bits run out</h3>
+            <p>Drag past roughly 2,300 and the running total crosses <code>u32::MAX</code>.
+               The accumulator is a checked <code>u64</code>, so it keeps going — and stays exact.</p>
+          </div>
+          <span class="demo-chip">live wasm</span>
+        </div>
+
+        <div class="demo-body cli-demo">
+          <div class="control">
+            <label for="sq-n">
+              Iterations
+              <span class="hint">sum of i² for every i below n</span>
+            </label>
+            <div class="slider-row">
+              <input type="range" id="sq-n" min="0" max="6000" value="1000" step="10">
+              <output id="sq-n-out">1000</output>
+            </div>
+          </div>
+
+          <div class="result-card" id="sq-result">
+            <div class="result-main"><span id="sq-value">—</span></div>
+            <div class="result-meta" id="sq-meta"></div>
+          </div>
+
+          <div class="u32-meter">
+            <div class="u32-meter-track">
+              <div class="u32-meter-fill" id="u32-fill"></div>
+              <div class="u32-meter-marker" style="left:53.6%"><span>u32::MAX</span></div>
+            </div>
+          </div>
+
+          <div class="overflow-note" id="overflow-note" hidden>
+            <strong>This total no longer fits in 32 bits.</strong>
+            <code>sum &gt; u32::MAX  —  4,294,967,295</code>
+            <span>A <code>u32</code> accumulator would wrap here, or panic in a debug build.
+                  Every add is a <code>checked_add</code> on a <code>u64</code>, so the result
+                  above is exact, and the limit is reported rather than hit.</span>
+          </div>
+
+          <div class="extreme-row">
+            <button id="btn-extreme" class="btn btn-ghost" type="button">
+              Try n = 4,294,967,295 (past u64 too)
+            </button>
+            <p class="extreme-result" id="extreme-result"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="demo reveal">
+        <div class="demo-head">
+          <div>
+            <h3>Prime counting</h3>
+            <p>Trial division over every integer below the limit — real CPU work, timed
+               in your browser. Native builds run this across all cores with Rayon.</p>
+          </div>
+          <span class="demo-chip">live wasm</span>
+        </div>
+        <div class="demo-body cli-demo">
+          <div class="control">
+            <label for="prime-limit">Upper limit</label>
+            <div class="slider-row">
+              <input type="range" id="prime-limit" min="1000" max="500000" value="100000" step="1000">
+              <output id="prime-limit-out">100,000</output>
+            </div>
+          </div>
+          <button id="btn-primes" class="btn btn-primary" type="button">Count primes</button>
+          <div class="result-card" id="prime-result">
+            <div class="result-main"><span id="prime-value">—</span></div>
+            <div class="result-meta" id="prime-meta"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────── how the page runs ──────────────────── -->
+  <section class="runtime" id="runtime">
+    <div class="wrap">
+      <p class="eyebrow">The bridge</p>
+      <h2 class="reveal">Three crates, one module, no bindgen</h2>
+      <p class="section-lede reveal">
+        The three projects are ordinary path dependencies of a small wasm crate, each
+        built with its native-only features switched off. That is the whole trick: every
+        core was written without I/O, so turning off Tokio, Rayon and the system clock
+        leaves working code behind.
+      </p>
+
+      <div class="arch reveal">
+        <div class="arch-scroll">
+        <svg viewBox="0 0 900 260" role="img"
+             aria-label="Diagram: three Rust crates compile into one wasm module, which exchanges JSON with the page.">
+          <!-- wires, drawn first so the boxes sit on top -->
+          <path id="arch-w1" class="a-wire" d="M210 55 C 272 55, 282 130, 340 130"/>
+          <path id="arch-w2" class="a-wire" d="M210 130 L 340 130"/>
+          <path id="arch-w3" class="a-wire" d="M210 205 C 272 205, 282 130, 340 130"/>
+          <path id="arch-w4" class="a-wire" d="M560 130 L 690 130"/>
+
+          <!-- JSON travelling across each boundary -->
+          <circle class="a-packet chain" r="3.6">
+            <animateMotion dur="3.2s" repeatCount="indefinite" begin="0s"><mpath href="#arch-w1"/></animateMotion>
+          </circle>
+          <circle class="a-packet resp" r="3.6">
+            <animateMotion dur="3.2s" repeatCount="indefinite" begin="0.7s"><mpath href="#arch-w2"/></animateMotion>
+          </circle>
+          <circle class="a-packet cli" r="3.6">
+            <animateMotion dur="3.2s" repeatCount="indefinite" begin="1.4s"><mpath href="#arch-w3"/></animateMotion>
+          </circle>
+          <circle class="a-packet" r="3.6">
+            <animateMotion dur="2.1s" repeatCount="indefinite" begin="0.4s"><mpath href="#arch-w4"/></animateMotion>
+          </circle>
+
+          <g class="a-crates">
+            <rect class="a-box chain" x="10" y="25"  width="200" height="60" rx="10"/>
+            <text class="a-label" x="28" y="51">blockchain-rust</text>
+            <text class="a-sub"   x="28" y="69">sha2 · proof of work</text>
+
+            <rect class="a-box resp" x="10" y="100" width="200" height="60" rx="10"/>
+            <text class="a-label" x="28" y="126">redis-client-rust</text>
+            <text class="a-sub"   x="28" y="144">RESP2 / RESP3 codec</text>
+
+            <rect class="a-box cli" x="10" y="175" width="200" height="60" rx="10"/>
+            <text class="a-label" x="28" y="201">rusty-cli</text>
+            <text class="a-sub"   x="28" y="219">checked math · rayon</text>
+          </g>
+
+          <rect class="a-box hub" x="340" y="100" width="220" height="60" rx="10"/>
+          <text class="a-label" x="450" y="126" text-anchor="middle">rust-demos-wasm</text>
+          <text class="a-sub"   x="450" y="144" text-anchor="middle">dispatch(ptr, len) → ptr</text>
+
+          <rect class="a-box" x="690" y="100" width="200" height="60" rx="10"/>
+          <text class="a-label" x="790" y="126" text-anchor="middle">this page</text>
+          <text class="a-sub"   x="790" y="144" text-anchor="middle">assets/app.js</text>
+
+          <text class="a-sub" x="10"  y="253">default-features = false</text>
+          <text class="a-sub" x="625" y="118" text-anchor="middle">JSON</text>
+          <text class="a-sub" x="625" y="152" text-anchor="middle">258 KB · zero imports</text>
+        </svg>
+        </div>
+
+        <div class="arch-legend">
+          <span><b>alloc / dealloc</b> — the page reserves the request buffer</span>
+          <span><b>dispatch</b> — one JSON entry point for every demo</span>
+          <span><b>free_result</b> — the module hands the response back length-prefixed</span>
+        </div>
+      </div>
+
+      <div class="verify reveal">
+        <h3>Building it yourself</h3>
+        <p>Each project is a standalone crate with its own suite. Nothing here is
+           checked in without passing all three.</p>
+<pre class="code"><span class="cmt"># each of the three projects</span>
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo fmt --all -- --check
+
+<span class="cmt"># the wasm that powers this page</span>
+cargo build --lib --no-default-features \
+      --target wasm32-unknown-unknown</pre>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="wrap">
+      <div class="footer-inner">
+        <div>
+          <p class="footer-title">
+            <span class="ferris" title="Ferris">
+              <svg viewBox="0 0 100 62" aria-hidden="true">
+                <g class="legs">
+                  <path d="M32 44 L24 55"/><path d="M42 47 L38 58"/>
+                  <path d="M58 47 L62 58"/><path d="M68 44 L76 55"/>
+                </g>
+                <path class="claw claw-l" d="M26 34 A11 11 0 1 0 15 24"/>
+                <path class="claw claw-r" d="M74 34 A11 11 0 1 1 85 24"/>
+                <path class="shell" d="M22 36 Q22 14 50 14 Q78 14 78 36 Q78 47 50 47 Q22 47 22 36 Z"/>
+                <path class="stalk" d="M40 17 L38 9"/><path class="stalk" d="M60 17 L62 9"/>
+                <circle class="eye" cx="38" cy="7" r="4.8"/><circle class="eye" cx="62" cy="7" r="4.8"/>
+                <circle class="pupil" cx="38" cy="7" r="2.1"/><circle class="pupil" cx="62" cy="7" r="2.1"/>
+              </svg>
+            </span>
+            Built in Rust, running as WebAssembly.
+          </p>
+          <p class="footer-note">
+            The demos on this page call the same crates the command-line tools do,
+            compiled to <code>wasm32-unknown-unknown</code> with no bindgen toolchain —
+            one JSON entry point and about thirty lines of glue.
+          </p>
+        </div>
+        <nav class="footer-links" aria-label="Repositories">
+          <a href="https://github.com/dhruvv1402/Blockchain-RUST" target="_blank" rel="noopener">Blockchain-RUST ↗</a>
+          <a href="https://github.com/dhruvv1402/Redis-Client-RUST" target="_blank" rel="noopener">Redis-Client-RUST ↗</a>
+          <a href="https://github.com/dhruvv1402/RUSTY-CLI" target="_blank" rel="noopener">RUSTY-CLI ↗</a>
+          <a href="https://github.com/dhruvv1402" target="_blank" rel="noopener">All repositories ↗</a>
+        </nav>
+      </div>
+
+      <div class="footer-meta">
+        <span>No frameworks, no build step, no analytics.</span>
+        <span>
+          <kbd>T</kbd> theme ·
+          <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> jump to a section
+        </span>
+      </div>
+    </div>
+  </footer>
+
+</main>
+
+<script src="assets/wasm-inline.js"></script>
+<script src="assets/app.js"></script>
+<script src="assets/fx.js"></script>
+</body>
+</html>

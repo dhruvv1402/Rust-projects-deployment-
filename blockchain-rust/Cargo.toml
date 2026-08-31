@@ -1,0 +1,39 @@
+[package]
+name = "blockchain-rust"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.70"
+description = "An educational proof-of-work blockchain implemented in Rust, with SHA-256 hashing, canonical block serialization and chain validation."
+license = "MIT"
+repository = "https://github.com/dhruvv1402/Blockchain-RUST"
+readme = "README.md"
+keywords = ["blockchain", "proof-of-work", "sha256", "cryptography"]
+categories = ["cryptography::cryptocurrencies"]
+
+[dependencies]
+sha2 = "0.10"
+hex = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+
+# Only needed by the `blockchain` binary. Gated so the library stays
+# dependency-light and can be compiled to wasm32-unknown-unknown.
+clap = { version = "4.5", features = ["derive"], optional = true }
+anyhow = { version = "1.0", optional = true }
+
+[features]
+default = ["cli"]
+cli = ["dep:clap", "dep:anyhow", "std-clock"]
+# Wall-clock timestamps via std::time. Disabled on wasm32, where the host
+# supplies timestamps instead.
+std-clock = []
+
+[[bin]]
+name = "blockchain"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[profile.release]
+opt-level = 3
+lto = true

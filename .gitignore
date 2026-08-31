@@ -1,0 +1,14 @@
+# Rust build output — one of these reaches several hundred megabytes.
+target/
+**/target/
+
+# Vercel
+.vercel/
+
+# Local previews and scratch files
+_preview-*.html
+_diag.js
+
+# OS noise
+.DS_Store
+Thumbs.db
